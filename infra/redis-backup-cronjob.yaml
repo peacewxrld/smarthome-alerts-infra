@@ -1,0 +1,102 @@
+# Логический бэкап Redis: redis-cli --rdb забирает RDB по сети с smartdom-redis-0 (том данных в бэкап-под не монтируется).
+# Расписание - ровно из варианта 32.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: smartdom-redis-backup
+  namespace: gitops32
+  labels:
+    app: smartdom-redis-backup
+    org.bstu.student.id: "230270"
+    org.bstu.variant: "32"
+    org.bstu.course: RSIOT
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+    org.bstu.student.github: peacewxrld
+  annotations:
+    org.bstu.student.slug: "230270-v32"
+spec:
+  schedule: "*/40 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app: smartdom-redis-backup
+        org.bstu.student.id: "230270"
+        org.bstu.variant: "32"
+        org.bstu.course: RSIOT
+        org.bstu.slug: "230270-v32"
+        org.bstu.student.slug: "230270-v32"
+        org.bstu.student.github: peacewxrld
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: smartdom-redis-backup
+            org.bstu.student.id: "230270"
+            org.bstu.variant: "32"
+            org.bstu.course: RSIOT
+            org.bstu.slug: "230270-v32"
+            org.bstu.student.slug: "230270-v32"
+            org.bstu.student.github: peacewxrld
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+          containers:
+            - name: backup
+              image: redis:7.4.2-alpine
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: REDISCLI_AUTH
+                  valueFrom:
+                    secretKeyRef:
+                      name: smartdom-redis-secret
+                      key: password
+                - name: REDIS_HOST
+                  value: smartdom-redis-0.smartdom-redis-hl.gitops32.svc.cluster.local
+                - name: KEEP_COPIES
+                  value: "10"
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  TS=$(date -u +%Y%m%dT%H%M%SZ)
+                  TMP="/backups/.dump-$TS.rdb.part"
+                  echo "[backup] $TS: dump from $REDIS_HOST"
+                  redis-cli -h "$REDIS_HOST" -p 6379 --rdb "$TMP"
+                  SIZE=$(wc -c < "$TMP")
+                  echo "[backup] size=$SIZE bytes"
+                  [ "$SIZE" -gt 0 ] || { echo "[backup] ERROR: empty dump"; exit 1; }
+                  [ "$(head -c 5 "$TMP")" = "REDIS" ] || { echo "[backup] ERROR: not an RDB file"; exit 1; }
+                  if ! redis-check-rdb "$TMP" > /tmp/check.log 2>&1; then
+                    cat /tmp/check.log; echo "[backup] ERROR: RDB check failed"; exit 1
+                  fi
+                  tail -n 2 /tmp/check.log
+                  mv "$TMP" "/backups/dump-$TS.rdb"
+                  cp "/backups/dump-$TS.rdb" /backups/.latest.tmp
+                  mv /backups/.latest.tmp /backups/latest.rdb
+                  # ротация: оставляем KEEP_COPIES последних копий
+                  ls -1t /backups/dump-*.rdb | tail -n +$((KEEP_COPIES + 1)) | xargs -r rm -f
+                  echo "[backup] OK: /backups/dump-$TS.rdb (latest.rdb updated)"
+                  ls -la /backups
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 250m
+                  memory: 128Mi
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: smartdom-redis-backup

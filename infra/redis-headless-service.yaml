@@ -1,0 +1,25 @@
+# clusterIP: None даёт DNS-запись каждому поду:
+#   smartdom-redis-0.smartdom-redis-hl.gitops32.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: smartdom-redis-hl
+  namespace: gitops32
+  labels:
+    app: smartdom-redis
+    org.bstu.student.id: "230270"
+    org.bstu.variant: "32"
+    org.bstu.course: RSIOT
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+    org.bstu.student.github: peacewxrld
+  annotations:
+    org.bstu.student.slug: "230270-v32"
+spec:
+  clusterIP: None
+  selector:
+    app: smartdom-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379

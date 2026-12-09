@@ -1,0 +1,154 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: alerts
+  namespace: gitops32
+  labels:
+    app: alerts
+    org.bstu.student.id: "230270"
+    org.bstu.student.github: "peacewxrld"
+    org.bstu.variant: "32"
+    org.bstu.course: "RSIOT"
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+  annotations:
+    org.bstu.service.name: "alerts"
+    org.bstu.student.metadata: "StudentID=230270; GitHub=peacewxrld; variant=32; course=RSIOT"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: alerts
+  template:
+    metadata:
+      labels:
+        app: alerts
+        org.bstu.student.id: "230270"
+        org.bstu.student.github: "peacewxrld"
+        org.bstu.variant: "32"
+        org.bstu.course: "RSIOT"
+        org.bstu.slug: "230270-v32"
+        org.bstu.student.slug: "230270-v32"
+      annotations:
+        org.bstu.service.name: "alerts"
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alerts
+          image: ghcr.io/peacewxrld/alerts:bootstrap
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8112
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8112"
+            - name: SERVICE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: SERVICE_NAME
+            - name: ALERT_THRESHOLD_C
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: ALERT_THRESHOLD_C
+            - name: SMART_HOME_ZONE
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: SMART_HOME_ZONE
+            - name: WARMUP_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: WARMUP_MS
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: REDIS_HOST
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: REDIS_PORT
+            - name: REDIS_KEY_PREFIX
+              valueFrom:
+                configMapKeyRef:
+                  name: alerts-config
+                  key: REDIS_KEY_PREFIX
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartdom-redis-secret
+                  key: password
+            - name: STU_ID
+              value: "230270"
+            - name: STU_VARIANT
+              value: "32"
+            - name: GITHUB_USERNAME
+              value: "peacewxrld"
+            - name: COURSE
+              value: "RSIOT"
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: 8112
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8112
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8112
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 3"]
+  strategy:
+    canary:
+      stableService: alerts-stable
+      canaryService: alerts-canary
+      trafficRouting:
+        nginx:
+          stableIngress: alerts-stable
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        - setWeight: 10
+        - pause:
+            duration: 30s
+        - setWeight: 100

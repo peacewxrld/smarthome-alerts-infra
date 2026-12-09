@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # Redis stateful store and scheduled backups inherited from Lab 6.
+  - redis-storageclass.yaml
+  - redis-headless-service.yaml
+  - redis-statefulset.yaml
+  - redis-backup-pvc.yaml
+  - redis-backup-cronjob.yaml
+  # HTTP API and progressive delivery for Lab 7.
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

@@ -1,0 +1,79 @@
+# Восстановление Redis из /backups/latest.rdb. Запускать ТОЛЬКО при остановленном Redis:
+#   kubectl -n gitops32 scale statefulset/smartdom-redis --replicas=0
+# Redis 7 с appendonly yes игнорирует dump.rdb, поэтому RDB кладётся в каталог AOF как базовый файл
+# (multi-part AOF: appendonly.aof.1.base.rdb + пустой incr + manifest). Job неизменяем: перед повторным запуском удалите его.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: smartdom-redis-restore
+  namespace: gitops32
+  labels:
+    app: smartdom-redis-restore
+    org.bstu.student.id: "230270"
+    org.bstu.variant: "32"
+    org.bstu.course: RSIOT
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+    org.bstu.student.github: peacewxrld
+  annotations:
+    org.bstu.student.slug: "230270-v32"
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: smartdom-redis-restore
+        org.bstu.student.id: "230270"
+        org.bstu.variant: "32"
+        org.bstu.course: RSIOT
+        org.bstu.slug: "230270-v32"
+        org.bstu.student.slug: "230270-v32"
+        org.bstu.student.github: peacewxrld
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: restore
+          image: redis:7.4.2-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              SRC=/backups/latest.rdb
+              echo "[restore] start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              [ -s "$SRC" ] || { echo "[restore] ERROR: $SRC not found or empty"; exit 1; }
+              redis-check-rdb "$SRC" > /tmp/check.log 2>&1 || { cat /tmp/check.log; echo "[restore] ERROR: backup is corrupted"; exit 1; }
+              tail -n 2 /tmp/check.log
+              echo "[restore] source: $(ls -la $SRC)"
+              rm -rf /data/appendonlydir /data/appendonly.aof /data/dump.rdb
+              mkdir -p /data/appendonlydir
+              cp "$SRC" /data/appendonlydir/appendonly.aof.1.base.rdb
+              : > /data/appendonlydir/appendonly.aof.1.incr.aof
+              printf 'file appendonly.aof.1.base.rdb seq 1 type b\nfile appendonly.aof.1.incr.aof seq 1 type i\n' > /data/appendonlydir/appendonly.aof.manifest
+              echo "[restore] /data/appendonlydir:"
+              ls -la /data/appendonlydir
+              echo "[restore] OK $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: backups
+              mountPath: /backups
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: data-smartdom-redis-0
+        - name: backups
+          persistentVolumeClaim:
+            claimName: smartdom-redis-backup

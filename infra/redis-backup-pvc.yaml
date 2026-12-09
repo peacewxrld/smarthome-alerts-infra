@@ -1,0 +1,23 @@
+# Отдельный PVC под бэкапы (не тот же объект, что PVC данных).
+# Копия на том же кластере и узле - это не 3-2-1; в проде копии обязаны уезжать за пределы кластера (см. бонус MinIO/S3).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: smartdom-redis-backup
+  namespace: gitops32
+  labels:
+    app: smartdom-redis-backup
+    org.bstu.student.id: "230270"
+    org.bstu.variant: "32"
+    org.bstu.course: RSIOT
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+    org.bstu.student.github: peacewxrld
+  annotations:
+    org.bstu.student.slug: "230270-v32"
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: default
+  resources:
+    requests:
+      storage: 2Gi

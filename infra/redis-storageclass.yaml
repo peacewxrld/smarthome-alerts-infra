@@ -1,0 +1,20 @@
+# Собственный класс-алиас (имя из варианта 32) на провижионер local-path, встроенный в kind.
+# WaitForFirstConsumer: том создаётся только после назначения пода на узел, то есть там, где под будет работать;
+# до этого PVC в статусе Pending, и это норма.
+# reclaimPolicy Delete: при удалении PVC удаляется и PV вместе с данными.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: default
+  labels:
+    org.bstu.student.id: "230270"
+    org.bstu.variant: "32"
+    org.bstu.course: RSIOT
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+    org.bstu.student.github: peacewxrld
+  annotations:
+    org.bstu.student.slug: "230270-v32"
+provisioner: rancher.io/local-path
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer

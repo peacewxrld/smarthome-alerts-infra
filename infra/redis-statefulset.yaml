@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: smartdom-redis
+  namespace: gitops32
+  labels:
+    app: smartdom-redis
+    org.bstu.student.id: "230270"
+    org.bstu.variant: "32"
+    org.bstu.course: RSIOT
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+    org.bstu.student.github: peacewxrld
+  annotations:
+    org.bstu.student.slug: "230270-v32"
+spec:
+  serviceName: smartdom-redis-hl
+  replicas: 1
+  podManagementPolicy: OrderedReady
+  # PVC переживают и удаление StatefulSet (эксперимент 2), и scale до 0 (восстановление Redis)
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app: smartdom-redis
+  template:
+    metadata:
+      labels:
+        app: smartdom-redis
+        org.bstu.student.id: "230270"
+        org.bstu.variant: "32"
+        org.bstu.course: RSIOT
+        org.bstu.slug: "230270-v32"
+        org.bstu.student.slug: "230270-v32"
+        org.bstu.student.github: peacewxrld
+      annotations:
+        org.bstu.student.slug: "230270-v32"
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: redis
+          image: redis:7.4.2-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            # REDISCLI_AUTH: redis-cli внутри пода (exec, пробы) аутентифицируется сам
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: smartdom-redis-secret
+                  key: password
+          # Конфиг пишется в /tmp при старте: пароль не попадает ни в манифест, ни в аргументы процесса.
+          # appendonly yes: без AOF/RDB бэкапить было бы нечего.
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              cat > /tmp/redis.conf <<CONF
+              bind 0.0.0.0
+              port 6379
+              protected-mode yes
+              dir /data
+              appendonly yes
+              appendfsync everysec
+              maxmemory 192mb
+              maxmemory-policy noeviction
+              requirepass ${REDISCLI_AUTH}
+              CONF
+              exec redis-server /tmp/redis.conf
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "redis-cli ping | grep -q PONG"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "redis-cli ping | grep -q PONG"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: smartdom-redis
+          org.bstu.student.id: "230270"
+          org.bstu.variant: "32"
+          org.bstu.course: RSIOT
+          org.bstu.slug: "230270-v32"
+          org.bstu.student.slug: "230270-v32"
+          org.bstu.student.github: peacewxrld
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: default
+        resources:
+          requests:
+            storage: 5Gi

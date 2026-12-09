@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: alerts-stable
+  namespace: gitops32
+  labels:
+    app: alerts
+    org.bstu.student.id: "230270"
+    org.bstu.student.github: "peacewxrld"
+    org.bstu.variant: "32"
+    org.bstu.course: "RSIOT"
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: alerts.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: alerts-stable
+                port:
+                  number: 80

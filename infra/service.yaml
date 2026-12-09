@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: alerts-stable
+  namespace: gitops32
+  labels:
+    app: alerts
+    org.bstu.student.id: "230270"
+    org.bstu.student.github: "peacewxrld"
+    org.bstu.variant: "32"
+    org.bstu.course: "RSIOT"
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+spec:
+  type: ClusterIP
+  selector:
+    app: alerts
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8112
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alerts-canary
+  namespace: gitops32
+  labels:
+    app: alerts
+    org.bstu.student.id: "230270"
+    org.bstu.student.github: "peacewxrld"
+    org.bstu.variant: "32"
+    org.bstu.course: "RSIOT"
+    org.bstu.slug: "230270-v32"
+    org.bstu.student.slug: "230270-v32"
+spec:
+  type: ClusterIP
+  selector:
+    app: alerts
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8112
+      protocol: TCP
