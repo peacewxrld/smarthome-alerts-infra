@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: alerts
-          image: ghcr.io/peacewxrld/alerts:bootstrap
+          image: ghcr.io/peacewxrld/alerts:e40ef7ccaa0dfd26fb2f597370c78c1b9c456882
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
